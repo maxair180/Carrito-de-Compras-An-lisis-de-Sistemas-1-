@@ -2,102 +2,214 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Mi Carrito UMG</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carrito de Compras - UMG</title>
     <style>
-        body { font-family: sans-serif; margin: 20px; background-color: #f4f4f4; }
-        .container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
-        button { background: #28a745; color: white; border: none; padding: 10px; cursor: pointer; border-radius: 4px; }
-        input { padding: 8px; margin: 5px; width: 80px; }
-        .error { color: red; font-weight: bold; margin-top: 10px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        h2 { border-bottom: 2px solid #eee; padding-bottom: 10px; color: #333; margin-top: 0; }
+        .producto { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0f0f0; }
+        .btn { background-color: #007bff; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; }
+        .btn:hover { background-color: #0056b3; }
+        .btn-success { background-color: #28a745; width: 100%; padding: 12px; font-size: 16px; margin-top: 15px; border: none; border-radius: 4px; color: white; cursor: pointer; }
+        .btn-success:hover { background-color: #218838; }
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 14px; }
+        .form-group input, .form-group select { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        .hidden { display: none; }
+        #log-consola { background: #222; color: #00ff00; padding: 15px; border-radius: 6px; font-family: monospace; max-height: 150px; overflow-y: auto; margin-top: 20px; }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <h1>🛒 Carrito de Compras</h1>
+<h1 style="text-align: center; color: #2c3e50;">Mi Carrito de Compras</h1>
 
-    <h3>Agregar Producto</h3>
+<div class="container">
     <div>
-        ID Producto: <input type="number" id="prodId" value="1">
-        Cantidad: <input type="number" id="cant" value="1">
-        <button onclick="agregar()">Agregar al Carrito</button>
+        <div class="card">
+            <h2>Catálogo de Productos disponibles</h2>
+            <div id="lista-productos">
+                </div>
+        </div>
+
+        <div class="card">
+            <h2>Resultados de Consola / Respuestas API</h2>
+            <div id="log-consola">Esperando acciones...</div>
+        </div>
     </div>
 
-    <div id="mensajeError" class="error"></div>
+    <div>
+        <div class="card">
+            <h2>Tu Carrito (ID: 1)</h2>
+            <div id="contenido-carrito">Vacío</div>
+            <h3 style="text-align: right; margin-top: 15px;">Total: Q<span id="total-carrito">0.00</span></h3>
+        </div>
 
-    <h3>Resumen del Carrito</h3>
-    <table id="tablaCarrito">
-        <thead>
-        <tr>
-            <th>Producto</th>
-            <th>Cantidad</th>
-            <th>Subtotal</th>
-        </tr>
-        </thead>
-        <tbody id="contenidoCarrito"></tbody>
-    </table>
-    <h2>Total: $<span id="granTotal">0.00</span></h2>
+        <div class="card" id="seccion-pago">
+            <h2>Método de Pago (Strategy)</h2>
+            
+            <div class="form-group">
+                <label for="metodoPago">Selecciona cómo pagar:</label>
+                <select id="metodoPago" onchange="alternarCamposPago()">
+                    <option value="TARJETA">Tarjeta de Crédito / Débito</option>
+                    <option value="EFECTIVO">Transferencia / Efectivo Bancario</option>
+                </select>
+            </div>
+
+            <div id="campos-tarjeta">
+                <div class="form-group">
+                    <label>Nombre del Titular:</label>
+                    <input type="text" id="nombreTitular" value="Christian Garcia">
+                </div>
+                <div class="form-group">
+                    <label>Número de Tarjeta:</label>
+                    <input type="text" id="numeroTarjeta" placeholder="1234567812345678" value="1234567812345678">
+                </div>
+            </div>
+
+            <div id="campos-efectivo" class="hidden">
+                <div class="form-group">
+                    <label>Número de Boleta de Depósito:</label>
+                    <input type="text" id="numeroBoleta" placeholder="Ej: UB-9876543">
+                </div>
+            </div>
+
+            <button class="btn btn-success" onclick="finalizarCompra()">🛒 Finalizar Compra y Pagar</button>
+        </div>
+    </div>
 </div>
 
 <script>
-    const API_URL = "http://localhost:8080/api/carrito";
+    const API_BASE = "http://localhost:8080/api";
+    const CARRITO_ID = 1;
 
-    // Función para cargar los datos del carrito
-    async function cargarCarrito() {
-        try {
-            const resp = await fetch(`${API_URL}/1`);
-            const data = await resp.json();
+    // Inicialización al cargar la ventana
+    document.addEventListener("DOMContentLoaded", () => {
+        cargarProductosFicticios();
+        actualizarVistaCarrito();
+    });
 
-            const tbody = document.getElementById("contenidoCarrito");
-            tbody.innerHTML = "";
+    function log(mensaje) {
+        const div = document.getElementById("log-consola");
+        div.innerHTML = `[${new Date().toLocaleTimeString()}] ${mensaje}<br>` + div.innerHTML;
+    }
 
-            data.items.forEach(item => {
-                tbody.innerHTML += `
-                    <tr>
-                        <td>${item.nombreProducto}</td>
-                        <td>${item.cantidad}</td>
-                        <td>$${item.subtotal.toFixed(2)}</td>
-                    </tr>`;
-            });
-
-            document.getElementById("granTotal").innerText = data.total.toFixed(2);
-        } catch (err) {
-            console.error("Error al cargar:", err);
+    // Intercambia visualmente los campos del formulario según la estrategia seleccionada
+    function alternarCamposPago() {
+        const metodo = document.getElementById("metodoPago").value;
+        if(metodo === "TARJETA") {
+            document.getElementById("campos-tarjeta").classList.remove("hidden");
+            document.getElementById("campos-efectivo").classList.add("hidden");
+        } else {
+            document.getElementById("campos-tarjeta").classList.add("hidden");
+            document.getElementById("campos-efectivo").classList.remove("hidden");
         }
     }
 
-    // Función para enviar el POST al backend
-    async function agregar() {
-        const mensajeDiv = document.getElementById("mensajeError");
-        mensajeDiv.innerText = ""; // Limpiar errores previos
+    // Carga inicial del catálogo de productos para la interfaz visual
+    function cargarProductosFicticios() {
+        const lista = document.getElementById("lista-productos");
+        const productos = [
+            {id: 1, nombre: "Laptop Gamer", precio: 1500.00},
+            {id: 2, nombre: "Mouse Óptico", precio: 25.50},
+            {id: 3, nombre: "Monitor 24 pulgadas", precio: 200.00}
+        ];
+        
+        lista.innerHTML = "";
+        productos.forEach(p => {
+            lista.innerHTML += `
+                <div class="producto">
+                    <div><strong>${p.nombre}</strong> - Q${p.precio.toFixed(2)}</div>
+                    <button class="btn" onclick="agregarAlCarrito(${p.id})">Añadir</button>
+                </div>
+            `;
+        });
+    }
 
-        const payload = {
-            carritoId: 1,
-            productoId: document.getElementById("prodId").value,
-            cantidad: document.getElementById("cant").value
+    // Petición POST al backend para añadir un producto al carrito
+    async function agregarAlCarrito(productoId) {
+        try {
+            const response = await fetch(`${API_BASE}/carrito/agregar`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ carritoId: CARRITO_ID, productoId: productoId, cantidad: 1 })
+            });
+            if(response.ok) {
+                log("Producto añadido al carrito con éxito.");
+                actualizarVistaCarrito();
+            } else {
+                log("Error al añadir producto.");
+            }
+        } catch (err) {
+            log("Error de conexión: " + err.message);
+        }
+    }
+
+    // Consulta el estado actual de tu carrito (GET) y actualiza el total en pantalla
+    async function actualizarVistaCarrito() {
+        try {
+            const response = await fetch(`${API_BASE}/carrito/${CARRITO_ID}`);
+            const contenido = document.getElementById("contenido-carrito");
+            const totalSpan = document.getElementById("total-carrito");
+
+            if(response.ok) {
+                const carrito = await response.json();
+                
+                // Si el total no existe, es nulo o es cero, se asume vacío
+                if(!carrito.total || carrito.total === 0) {
+                    contenido.innerHTML = "Vacío";
+                    totalSpan.innerText = "0.00";
+                    return;
+                }
+
+                // Indicador visual de que los datos existen en la base de datos
+                contenido.innerHTML = `<div>✓ ¡Productos cargados en el sistema!</div>
+                                       <div style="font-size: 12px; color: #666; margin-top: 5px;">Tienes artículos listos para procesar en la Orden.</div>`;
+                
+                // Muestra de manera directa la variable 'total' que manda tu backend
+                totalSpan.innerText = parseFloat(carrito.total).toFixed(2);
+            }
+        } catch(err) {
+            contenido.innerHTML = "Error al conectar al backend.";
+        }
+    }
+
+    // Envía la petición para ejecutar el procesamiento de la orden con el Patrón Strategy
+    async function finalizarCompra() {
+        const metodo = document.getElementById("metodoPago").value;
+        
+        const data = {
+            carritoId: CARRITO_ID,
+            metodoPago: metodo,
+            nombreTitular: document.getElementById("nombreTitular").value,
+            numeroTarjeta: document.getElementById("numeroTarjeta").value,
+            numeroBoleta: document.getElementById("numeroBoleta").value
         };
 
-        const resp = await fetch(`${API_URL}/agregar`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
+        log(`Enviando solicitud de orden con estrategia: ${metodo}...`);
 
-        if (resp.ok) {
-            alert("¡Producto agregado!");
-            cargarCarrito();
-        } else {
-            // Aquí es donde capturamos tu mensaje de stock insuficiente del GlobalExceptionHandler
-            const errorTexto = await resp.text();
-            mensajeDiv.innerText = errorTexto;
+        try {
+            const response = await fetch(`${API_BASE}/ordenes/procesar`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            const resultado = await response.json();
+
+            if(response.ok) {
+                log(`✨ ¡ÉXITO! Orden #${resultado.id} generada. Estado: ${resultado.estado}. Total: Q${resultado.total}`);
+                alert(`¡Compra Exitosa!\nOrden #${resultado.id} procesada correctamente mediante la estrategia de ${metodo}.`);
+                actualizarVistaCarrito(); // Limpiará la pantalla porque el backend vacía el carro al pagar
+            } else {
+                log(`❌ Error del Servidor: ${resultado.message || resultado}`);
+                alert("No se pudo procesar el pago: " + (resultado.message || resultado));
+            }
+        } catch (err) {
+            log("Error crítico: " + err.message);
         }
     }
-
-    // Cargar al iniciar la página
-    cargarCarrito();
 </script>
-
 </body>
 </html>
