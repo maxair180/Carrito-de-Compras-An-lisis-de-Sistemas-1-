@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Mi Carrito UMG</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; background-color: #f4f4f4; }
+        .container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        button { background: #28a745; color: white; border: none; padding: 10px; cursor: pointer; border-radius: 4px; }
+        input { padding: 8px; margin: 5px; width: 80px; }
+        .error { color: red; font-weight: bold; margin-top: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🛒 Carrito de Compras</h1>
+
+    <h3>Agregar Producto</h3>
+    <div>
+        ID Producto: <input type="number" id="prodId" value="1">
+        Cantidad: <input type="number" id="cant" value="1">
+        <button onclick="agregar()">Agregar al Carrito</button>
+    </div>
+
+    <div id="mensajeError" class="error"></div>
+
+    <h3>Resumen del Carrito</h3>
+    <table id="tablaCarrito">
+        <thead>
+        <tr>
+            <th>Producto</th>
+            <th>Cantidad</th>
+            <th>Subtotal</th>
+        </tr>
+        </thead>
+        <tbody id="contenidoCarrito"></tbody>
+    </table>
+    <h2>Total: $<span id="granTotal">0.00</span></h2>
+</div>
+
+<script>
+    const API_URL = "http://localhost:8080/api/carrito";
+
+    // Función para cargar los datos del carrito
+    async function cargarCarrito() {
+        try {
+            const resp = await fetch(`${API_URL}/1`);
+            const data = await resp.json();
+
+            const tbody = document.getElementById("contenidoCarrito");
+            tbody.innerHTML = "";
+
+            data.items.forEach(item => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${item.nombreProducto}</td>
+                        <td>${item.cantidad}</td>
+                        <td>$${item.subtotal.toFixed(2)}</td>
+                    </tr>`;
+            });
+
+            document.getElementById("granTotal").innerText = data.total.toFixed(2);
+        } catch (err) {
+            console.error("Error al cargar:", err);
+        }
+    }
+
+    // Función para enviar el POST al backend
+    async function agregar() {
+        const mensajeDiv = document.getElementById("mensajeError");
+        mensajeDiv.innerText = ""; // Limpiar errores previos
+
+        const payload = {
+            carritoId: 1,
+            productoId: document.getElementById("prodId").value,
+            cantidad: document.getElementById("cant").value
+        };
+
+        const resp = await fetch(`${API_URL}/agregar`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (resp.ok) {
+            alert("¡Producto agregado!");
+            cargarCarrito();
+        } else {
+            // Aquí es donde capturamos tu mensaje de stock insuficiente del GlobalExceptionHandler
+            const errorTexto = await resp.text();
+            mensajeDiv.innerText = errorTexto;
+        }
+    }
+
+    // Cargar al iniciar la página
+    cargarCarrito();
+</script>
+
+</body>
+</html>
